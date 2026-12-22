@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Java Insertion Sort: Shifting vs. Swapping</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --key-color: #f59e0b;
+    --sorted-color: #10b981;
+    --compare-color: #a855f7;
+    --shift-color: #ef4444;
+    --code-bg: #020617;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+  body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 24px 16px; }
+  .container { max-width: 1100px; width: 100%; display: flex; flex-direction: column; gap: 20px; }
+  header { text-align: center; }
+  header h1 { font-size: 1.75rem; margin-bottom: 6px; color: var(--accent); }
+  header p { color: var(--muted); font-size: 0.95rem; }
+  .badge { display: inline-block; background: rgba(245, 158, 11, 0.15); color: var(--key-color); border: 1px solid rgba(245, 158, 11, 0.4); padding: 4px 12px; border-radius: 999px; font-weight: 600; font-size: 0.85rem; margin-top: 8px; }
+  .main-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; }
+  @media (max-width: 860px) { .main-grid { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .card-title { font-size: 1rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; display: flex; justify-content: space-between; align-items: center; }
+  .key-stage { display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 86px; background: rgba(15, 23, 42, 0.6); border-radius: 10px; padding: 12px; border: 1px dashed var(--border); }
+  .key-label { font-size: 0.9rem; color: var(--muted); font-weight: 600; }
+  .key-slot { width: 56px; height: 56px; border-radius: 10px; border: 2px dashed #475569; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; font-weight: 800; transition: all 0.3s ease; }
+  .key-slot.active { border: 2px solid var(--key-color); background: rgba(245, 158, 11, 0.2); color: var(--key-color); transform: scale(1.06); box-shadow: 0 0 16px rgba(245, 158, 11, 0.3); }
+  .array-stage { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 0; }
+  .array-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .cell-wrapper { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .cell { width: 56px; height: 56px; border-radius: 10px; background: #334155; border: 2px solid #475569; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; font-weight: 800; transition: all 0.3s ease; position: relative; }
+  .cell.sorted { background: rgba(16, 185, 129, 0.15); border-color: var(--sorted-color); color: #6ee7b7; }
+  .cell.empty { background: rgba(15, 23, 42, 0.8); border: 2px dashed var(--key-color); color: transparent; }
+  .cell.comparing { border-color: var(--compare-color); background: rgba(168, 85, 247, 0.25); transform: translateY(-4px); box-shadow: 0 4px 12px rgba(168, 85, 247, 0.3); }
+  .cell.shifted { border-color: var(--shift-color); background: rgba(239, 68, 68, 0.25); animation: slideRight 0.35s ease; }
+  .cell.inserted { border-color: var(--key-color); background: rgba(245, 158, 11, 0.25); color: var(--key-color); }
+  @keyframes slideRight { 0% { transform: translateX(-24px); opacity: 0.6; } 100% { transform: translateX(0); opacity: 1; } }
+  .idx { font-size: 0.78rem; color: var(--muted); font-family: monospace; }
+  .pointer { font-size: 0.78rem; font-weight: 700; height: 18px; font-family: monospace; }
+  .ptr-i { color: var(--key-color); }
+  .ptr-j { color: var(--compare-color); }
+  .condition-box { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; font-family: monospace; font-size: 0.92rem; display: flex; flex-direction: column; gap: 6px; }
+  .cond-status { font-weight: 700; padding: 2px 8px; border-radius: 4px; display: inline-block; width: fit-content; }
+  .cond-true { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+  .cond-false { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+  .cond-neutral { background: rgba(148, 163, 184, 0.15); color: var(--muted); }
+  .narration { background: rgba(56, 189, 248, 0.1); border-left: 4px solid var(--accent); padding: 12px 14px; border-radius: 0 8px 8px 0; font-size: 0.95rem; line-height: 1.5; min-height: 68px; }
+  .code-block { background: var(--code-bg); border-radius: 8px; padding: 14px; font-family: 'Consolas', 'Monaco', monospace; font-size: 0.88rem; line-height: 1.6; overflow-x: auto; }
+  .code-line { padding: 2px 8px; border-radius: 4px; white-space: pre; color: #cbd5e1; transition: background 0.2s; }
+  .code-line.active { background: rgba(56, 189, 248, 0.22); color: #ffffff; font-weight: 700; border-left: 3px solid var(--accent); }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 20px; }
+  .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+  button { background: #334155; color: var(--text); border: 1px solid #475569; padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.9rem; transition: background 0.2s; }
+  button:hover:not(:disabled) { background: #475569; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+  button.primary:hover:not(:disabled) { background: #7dd3fc; }
+  .speed-control { display: flex; align-items: center; gap: 10px; font-size: 0.88rem; color: var(--muted); }
+  .stats { display: flex; gap: 16px; font-size: 0.88rem; color: var(--muted); }
+  .stats strong { color: var(--text); }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.8rem; color: var(--muted); justify-content: center; }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Java Insertion Sort: Shifting, Not Swapping!</h1>
+    <p>Interactive step-by-step video walkthrough on array <strong>[8, 5, 4, 2, 7, 6, 3, 1]</strong></p>
+    <div class="badge">Key Concept: Lift into <code>key</code> &rarr; Shift larger values right &rarr; Drop <code>key</code> into empty slot</div>
+  </header>
+
+  <div class="main-grid">
+    <div class="card">
+      <div class="card-title">
+        <span>Visual Memory State</span>
+        <span id="stepCounter">Step 0 / 0</span>
+      </div>
+
+      <div class="key-stage">
+        <span class="key-label">Temporary Variable (<code>int key</code>):</span>
+        <div id="keySlot" class="key-slot">-</div>
+      </div>
+
+      <div class="array-stage">
+        <div id="arrayRow" class="array-row"></div>
+      </div>
+
+      <div class="legend">
+        <div class="legend-item"><span class="dot" style="background: var(--sorted-color);"></span>Sorted Prefix</div>
+        <div class="legend-item"><span class="dot" style="background: var(--key-color);"></span>Key / Open Slot</div>
+        <div class="legend-item"><span class="dot" style="background: var(--compare-color);"></span>Comparing (arr[j])</div>
+        <div class="legend-item"><span class="dot" style="background: var(--shift-color);"></span>Shifted Right</div>
+      </div>
+
+      <div class="condition-box">
+        <div style="color: var(--muted); font-size: 0.8rem;">WHILE-LOOP CONDITION CHECK:</div>
+        <div id="condText"><code>while (j &gt;= 0 &amp;&amp; arr[j] &gt; key)</code></div>
+        <div id="condStatus" class="cond-status cond-neutral">Waiting to start</div>
+      </div>
+
+      <div id="narration" class="narration">
+        Press <strong>Play Video</strong> or <strong>Next Step</strong> to watch how Java copies <code>arr[i]</code> into <code>key</code> and shifts elements without swapping.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Java Source Code</span>
+        <div class="stats">
+          <span>Shifts: <strong id="shiftCount">0</strong></span>
+          <span>Swaps: <strong style="color: #10b981;">0</strong></span>
+        </div>
+      </div>
+      <div class="code-block" id="codeBlock">
+        <div class="code-line" data-line="1">void insertionSort(int[] arr) {</div>
+        <div class="code-line" data-line="2">    for (int i = 1; i &lt; arr.length; i++) {</div>
+        <div class="code-line" data-line="3">        int key = arr[i];</div>
+        <div class="code-line" data-line="4">        int j = i - 1;</div>
+        <div class="code-line" data-line="5">        while (j &gt;= 0 &amp;&amp; arr[j] &gt; key) {</div>
+        <div class="code-line" data-line="6">            arr[j + 1] = arr[j];</div>
+        <div class="code-line" data-line="7">            j--;</div>
+        <div class="code-line" data-line="8">        }</div>
+        <div class="code-line" data-line="9">        arr[j + 1] = key;</div>
+        <div class="code-line" data-line="10">    }</div>
+        <div class="code-line" data-line="11">}</div>
+      </div>
+      <div style="font-size: 0.86rem; color: var(--muted); line-height: 1.5; background: rgba(15, 23, 42, 0.5); padding: 12px; border-radius: 8px;">
+        <strong style="color: var(--text);">Why isn't this swapping?</strong><br>
+        Swapping requires 3 assignments per step (<code>temp = a; a = b; b = temp;</code>). Insertion sort saves <code>key</code> once, then performs <strong>1-way overwrites</strong> (<code>arr[j + 1] = arr[j]</code>) to slide elements right until the open slot reaches the right spot.
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="btn-group">
+      <button id="playBtn" class="primary">&#9654; Play Video</button>
+      <button id="prevBtn">&larr; Prev</button>
+      <button id="nextBtn">Next &rarr;</button>
+      <button id="resetBtn">&#8634; Reset</button>
+    </div>
+    <div class="speed-control">
+      <label for="speedRange">Playback Speed:</label>
+      <input type="range" id="speedRange" min="300" max="2000" step="100" value="1100">
+      <span id="speedLabel">1.0x</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const initialArray = [8, 5, 4, 2, 7, 6, 3, 1];
+
+function generateSteps(input) {
+  const arr = [...input];
+  const steps = [];
+  let shifts = 0;
+
+  steps.push({
+    arr: [...arr],
+    key: null,
+    emptyIdx: -1,
+    i: -1,
+    j: -1,
+    sortedUpTo: 0,
+    comparingIdx: -1,
+    shiftedIdx: -1,
+    insertedIdx: -1,
+    line: 1,
+    condText: "while (j >= 0 && arr[j] > key)",
+    condEval: "Ready",
+    condClass: "cond-neutral",
+    shifts,
+    msg: "Initial array [8, 5, 4, 2, 7, 6, 3, 1]. Element at index 0 (8) is treated as a sorted list of size 1."
+  });
+
+  for (let i = 1; i < arr.length; i++) {
+    const key = arr[i];
+    let j = i - 1;
+
+    steps.push({
+      arr: [...arr],
+      key: key,
+      emptyIdx: i,
+      i: i,
+      j: j,
+      sortedUpTo: i - 1,
+      comparingIdx: -1,
+      shiftedIdx: -1,
+      insertedIdx: -1,
+      line: 3,
+      condText: `key = arr[${i}] (${key}), j = ${j}`,
+      condEval: "Lifted key out of array",
+      condClass: "cond-neutral",
+      shifts,
+      msg: `Pass i = ${i}: Copy arr[${i}] (${key}) into temporary variable 'key'. Notice index ${i} is now an open slot—not a swap!`
+    });
+
+    while (j >= 0 && arr[j] > key) {
+      steps.push({
+        arr: [...arr],
+        key: key,
+        emptyIdx: j + 1,
+        i: i,
+        j: j,
+        sortedUpTo: i,
+        comparingIdx: j,
+        shiftedIdx: -1,
+        insertedIdx: -1,
+        line: 5,
+        condText: `j >= 0 (${j} >= 0) && arr[${j}] > key (${arr[j]} > ${key})`,
+        condEval: "TRUE -> Shift arr[j] right",
+        condClass: "cond-true",
+        shifts,
+        msg: `Condition is TRUE because index ${j} >= 0 and arr[${j}] (${arr[j]}) > key (${key}). We must shift ${arr[j]} one position right.`
+      });
+
+      arr[j + 1] = arr[j];
+      shifts++;
+
+      steps.push({
+        arr: [...arr],
+        key: key,
+        emptyIdx: j,
+        i: i,
+        j: j,
+        sortedUpTo: i,
+        comparingIdx: -1,
+        shiftedIdx: j + 1,
+        insertedIdx: -1,
+        line: 6,
+        condText: `arr[${j + 1}] = arr[${j}] (Copied ${arr[j]} to index ${j + 1})`,
+        condEval: "1-Way Shift Complete",
+        condClass: "cond-true",
+        shifts,
+        msg: `Shifted ${arr[j]} from index ${j} into index ${j + 1}. The open slot moved left to index ${j}. Decrementing j to ${j - 1}.`
+      });
+
+      j--;
+    }
+
+    const reason = j < 0
+      ? `j = -1 (Reached start of array)`
+      : `j = ${j} >= 0, but arr[${j}] > key (${arr[j]} > ${key}) is FALSE`;
+
+    steps.push({
+      arr: [...arr],
+      key: key,
+      emptyIdx: j + 1,
+      i: i,
+      j: j,
+      sortedUpTo: i,
+      comparingIdx: j >= 0 ? j : -1,
+      shiftedIdx: -1,
+      insertedIdx: -1,
+      line: 5,
+      condText: `while (j >= 0 && arr[j] > key) -> ${reason}`,
+      condEval: "FALSE -> Exit while loop",
+      condClass: "cond-false",
+      shifts,
+      msg: `While-loop stops (${reason}). Open slot at index ${j + 1} is the exact sorted spot for key (${key}).`
+    });
+
+    arr[j + 1] = key;
+
+    steps.push({
+      arr: [...arr],
+      key: null,
+      emptyIdx: -1,
+      i: i,
+      j: j,
+      sortedUpTo: i,
+      comparingIdx: -1,
+      shiftedIdx: -1,
+      insertedIdx: j + 1,
+      line: 9,
+      condText: `arr[${j + 1}] = key (${key})`,
+      condEval: "Placed key into open slot",
+      condClass: "cond-neutral",
+      shifts,
+      msg: `Inserted key (${key}) into arr[${j + 1}]. Subarray from index 0 to ${i} is now sorted!`
+    });
+  }
+
+  steps.push({
+    arr: [...arr],
+    key: null,
+    emptyIdx: -1,
+    i: -1,
+    j: -1,
+    sortedUpTo: arr.length - 1,
+    comparingIdx: -1,
+    shiftedIdx: -1,
+    insertedIdx: -1,
+    line: 11,
+    condText: "for loop complete (i == arr.length)",
+    condEval: "Array Completely Sorted!",
+    condClass: "cond-true",
+    shifts,
+    msg: `Sorting complete! Total shifts performed: ${shifts}. Total swaps performed: 0.`
+  });
+
+  return steps;
+}
+
+const steps = generateSteps(initialArray);
+let currentStep = 0;
+let timer = null;
+
+const arrayRow = document.getElementById("arrayRow");
+const keySlot = document.getElementById("keySlot");
+const condText = document.getElementById("condText");
+const condStatus = document.getElementById("condStatus");
+const narration = document.getElementById("narration");
+const stepCounter = document.getElementById("stepCounter");
+const shiftCount = document.getElementById("shiftCount");
+const playBtn = document.getElementById("playBtn");
+const prevBtn = document.getElementById("prevBtn");
+const nextBtn = document.getElementById("nextBtn");
+const resetBtn = document.getElementById("resetBtn");
+const speedRange = document.getElementById("speedRange");
+const speedLabel = document.getElementById("speedLabel");
+
+function renderStep(idx) {
+  const s = steps[idx];
+  stepCounter.textContent = `Step ${idx} / ${steps.length - 1}`;
+  shiftCount.textContent = s.shifts;
+
+  if (s.key !== null) {
+    keySlot.textContent = s.key;
+    keySlot.classList.add("active");
+  } else {
+    keySlot.textContent = "-";
+    keySlot.classList.remove("active");
+  }
+
+  arrayRow.innerHTML = "";
+  s.arr.forEach((val, index) => {
+    const wrapper = document.createElement("div");
+    wrapper.className = "cell-wrapper";
+
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    cell.textContent = val;
+
+    if (index <= s.sortedUpTo) cell.classList.add("sorted");
+    if (index === s.emptyIdx) cell.classList.add("empty");
+    if (index === s.comparingIdx) cell.classList.add("comparing");
+    if (index === s.shiftedIdx) cell.classList.add("shifted");
+    if (index === s.insertedIdx) cell.classList.add("inserted");
+
+    const idxLabel = document.createElement("div");
+    idxLabel.className = "idx";
+    idxLabel.textContent = `[${index}]`;
+
+    const ptr = document.createElement("div");
+    ptr.className = "pointer";
+    const labels = [];
+    if (index === s.i) labels.push('<span class="ptr-i">i</span>');
+    if (index === s.j) labels.push('<span class="ptr-j">j</span>');
+    ptr.innerHTML = labels.join(" ");
+
+    wrapper.appendChild(cell);
+    wrapper.appendChild(idxLabel);
+    wrapper.appendChild(ptr);
+    arrayRow.appendChild(wrapper);
+  });
+
+  condText.textContent = s.condText;
+  condStatus.textContent = s.condEval;
+  condStatus.className = `cond-status ${s.condClass}`;
+  narration.textContent = s.msg;
+
+  document.querySelectorAll(".code-line").forEach(el => {
+    el.classList.toggle("active", Number(el.dataset.line) === s.line);
+  });
+
+  prevBtn.disabled = idx === 0;
+  nextBtn.disabled = idx === steps.length - 1;
+}
+
+function stopPlayback() {
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+  }
+  playBtn.innerHTML = "&#9654; Play Video";
+}
+
+function startPlayback() {
+  if (currentStep >= steps.length - 1) {
+    currentStep = 0;
+  }
+  playBtn.innerHTML = "&#10074;&#10074; Pause";
+  const delay = 2300 - Number(speedRange.value);
+  timer = setInterval(() => {
+    if (currentStep < steps.length - 1) {
+      currentStep++;
+      renderStep(currentStep);
+    } else {
+      stopPlayback();
+    }
+  }, delay);
+}
+
+playBtn.addEventListener("click", () => {
+  if (timer) stopPlayback();
+  else startPlayback();
+});
+
+prevBtn.addEventListener("click", () => {
+  stopPlayback();
+  if (currentStep > 0) {
+    currentStep--;
+    renderStep(currentStep);
+  }
+});
+
+nextBtn.addEventListener("click", () => {
+  stopPlayback();
+  if (currentStep < steps.length - 1) {
+    currentStep++;
+    renderStep(currentStep);
+  }
+});
+
+resetBtn.addEventListener("click", () => {
+  stopPlayback();
+  currentStep = 0;
+  renderStep(currentStep);
+});
+
+speedRange.addEventListener("input", () => {
+  const mult = (Number(speedRange.value) / 1100).toFixed(1);
+  speedLabel.textContent = `${mult}x`;
+  if (timer) {
+    stopPlayback();
+    startPlayback();
+  }
+});
+
+renderStep(0);
+</script>
+</body>
+</html>
